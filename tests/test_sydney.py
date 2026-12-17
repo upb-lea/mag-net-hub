@@ -87,5 +87,5 @@ def test_accuracy_slightly():
         )
         avg_rel_err = np.mean(np.abs(test_mat_df.ploss - p) / test_mat_df.ploss)
         assert (
-            avg_rel_err < 0.47
+            avg_rel_err < 0.08
         ), f"Inaccurate for material {m_lbl} with prediction: {np.abs(test_mat_df.ploss - p)/ test_mat_df.ploss} W/m³"

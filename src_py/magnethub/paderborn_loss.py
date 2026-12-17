@@ -24,7 +24,7 @@ MAT_CONST_B_MAX = {
     "77": 0.315644038162322,
     "78": 0.3166405692215,
     "3C92": 0.319193837507623,
-    "T37": 0.253934182092085,
+    "T37": 0.255308888137938,  # max over all data incl. test split (issue #14)
     "3C95": 0.322678797082694,
     "79": 0.314715273611617,
     "ML95S": 0.330102949741973,
@@ -42,7 +42,7 @@ MAT_CONST_H_MAX = {
     "78": 87.5896894086919,
     "3C92": 150,
     "T37": 87.7490689795367,
-    "3C95": 72.0625845199264,
+    "3C95": 74.9727,  # max over all data incl. test split (issue #14)
     "79": 150,
     "ML95S": 150,
     "N27": 119.039616554254,
@@ -554,7 +554,7 @@ class PaderbornModel:
                 val_pred_p = None
             h_pred = val_pred_h.squeeze().cpu().numpy().T * h_limit_test_fold
             if val_pred_p is None:
-                p_pred = frequency * np.trapz(h_pred, b_seq, axis=1)
+                p_pred = frequency * np.trapezoid(h_pred, b_seq, axis=1)
             else:
                 p_pred = np.exp(val_pred_p.squeeze().cpu().numpy())
         return p_pred.astype(np.float32), h_pred.astype(np.float32)

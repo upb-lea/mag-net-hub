@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kirchgaessner2026_mlp16` (MLP16-scheduled equivalent circuit) for all 15 MagNet Challenge 2025 materials, a NumPy
   port of https://github.com/wkirgsn/ferrite-bh-circuit; both circuits emit an `OutOfTrainingRangeWarning`
   outside their training range.
+### Fixed
+- Sydney N87 normalization constants were a copy of T37's (inherited from upstream), which made the N87 model
+  under-predict loss by ~48 %. They are now recomputed from the MagNet N87 training data (mean rel. error on the
+  pre-test set: 48.2 % → 1.8 %). Reported in #14.
+- Paderborn scale constants `MAT_CONST_H_MAX["3C95"]` and `MAT_CONST_B_MAX["T37"]` still held the training-split
+  maxima, although the 2024-03-17 models were retrained on all data incl. the test split. Updated to the all-data
+  maxima (median bias on the test points: 3C95 −4.1 % → −0.2 %, T37 +0.6 % → 0.0 %). Reported in #14.
+- `np.trapz` replaced by `np.trapezoid` (numpy 2).
+### Changed
+- Sydney accuracy unit test now uses an 8 % mean relative error threshold per material (was 47 %).
+- Removed the unused duplicate module `magnethub/paderborn.py` (`magnethub.paderborn_loss` is the one in use).
+- README documents the waveform phase convention the loss models expect.
 
 ## [0.0.11] - 2024-08-27
 ### Fixed

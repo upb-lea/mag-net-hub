@@ -92,6 +92,16 @@ p, h = mdl(b_waves, freqs, temps)
 
 ```
 
+**Phase convention.** The loss models are not invariant to the sign or the starting phase of the given B waveform,
+although physically, for a ferrite without DC bias in periodic steady state, the loss is the same.
+The Paderborn models classify the waveform shape with sign- and phase-dependent rules, and the Sydney models derive
+the initial hysteresis state from the first sample.
+For best accuracy, provide waveforms in the convention of the MagNet data set the models were trained on:
+- sinusoidal waveforms start at the rising zero crossing,
+- piecewise-linear (triangular, trapezoidal) waveforms start a few samples into the steepest rising edge.
+
+Shifted or sign-reversed copies of the same waveform can otherwise differ by several percent in predicted loss.
+
 #### Sequence-to-sequence models
 
 Sequence models predict a future $H$ waveform from a short warmup window of past $B$/$H$
