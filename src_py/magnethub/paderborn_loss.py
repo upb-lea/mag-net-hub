@@ -7,7 +7,6 @@ Source: https://github.com/upb-lea/hardcore-magnet-challenge
 import numpy as np
 import pandas as pd
 import torch
-import warnings
 
 
 L = 1024  # expected sequence length
@@ -471,6 +470,76 @@ def construct_tensor_seq2seq(
     return torch.dstack(tens_l), torch.tensor(X.to_numpy(), dtype=torch.float32)
 
 
+class TemporalBlock(torch.nn.Module):
+    """Dilated 1d convolution with circular padding, followed by an activation function."""
+
+    def __init__(self, n_inputs, n_outputs, dilation, act_func, kernel_size=9):
+        super().__init__()
+        self.conv1 = torch.nn.Conv1d(
+            n_inputs,
+            n_outputs,
+            kernel_size,
+            padding=(kernel_size - 1) // 2 * dilation,
+            dilation=dilation,
+            padding_mode="circular",
+        )
+        self.act_func = act_func
+
+    def forward(self, x):
+        """Evaluate for x with shape (#profiles, #channels, #time steps)."""
+        return self.act_func(self.conv1(x))
+
+
+class TCNWithScalarsAsBias(torch.nn.Module):
+    """Temporal convolutional network estimating the scaled H field, with scalar features added as bias."""
+
+    def __init__(self, num_input_scalars=11, num_input_ts=5):
+        super().__init__()
+        self.ts_branch = TemporalBlock(num_input_ts, num_input_scalars + 1, 4, torch.nn.Tanh())
+        self.upper_tcn = torch.nn.Sequential(
+            TemporalBlock(num_input_scalars + 1, 8, 8, torch.nn.Tanh()),
+            TemporalBlock(8, 1, 16, torch.nn.Identity()),
+        )
+        self.scalar_branch = torch.nn.Sequential(
+            torch.nn.Linear(num_input_scalars, num_input_scalars), torch.nn.Tanh()
+        )
+
+    def forward(self, x_ts, x_scalars):
+        """Evaluate for x_ts (#profiles, #channels, #time steps) and x_scalars (#profiles, #features)."""
+        b_proc = self.ts_branch(x_ts)
+        scalar_proc = self.scalar_branch(x_scalars)
+        n_scalars = scalar_proc.shape[1]
+        catted = torch.cat([b_proc[:, :-n_scalars], b_proc[:, -n_scalars:] + scalar_proc.unsqueeze(-1)], dim=1)
+        y = self.upper_tcn(catted) + x_ts[:, [0], :]  # residual connection to per-profile scaled B curve
+        return y - y.mean(dim=-1, keepdim=True)
+
+
+class LossPredictor(torch.nn.Module):
+    """Estimate the H field and, from the area enclosed by the B-H curve, the logarithmic power loss.
+
+    The post processor adjusts the 0.5 factor of the shoelace formula.
+    """
+
+    def __init__(self, num_input_scalars=11, num_input_ts=5):
+        super().__init__()
+        self.h_predictor = TCNWithScalarsAsBias(num_input_scalars, num_input_ts)
+        self.post_processor = torch.nn.Sequential(
+            torch.nn.Linear(num_input_scalars, 8), torch.nn.Tanh(), torch.nn.Linear(8, 1), torch.nn.Tanh()
+        )
+
+    def forward(self, x_ts, x_scalars, b_lim, h_lim, freq_scale):
+        """Return log power loss (#profiles, 1) and scaled H field (#time steps, #profiles, 1)."""
+        h_pred = self.h_predictor(x_ts, x_scalars).permute(2, 0, 1)
+        freq = freq_scale * torch.exp(x_scalars[:, [0]])
+        scaled_b = x_ts[:, [-1], :].permute(2, 0, 1)  # globally scaled B curve
+        # shoelace formula, with B and H offset as during training
+        b_with_offset = b_lim * scaled_b + 5
+        h_with_offset = h_lim * h_pred + 5
+        area = torch.sum(b_with_offset * (torch.roll(h_with_offset, 1, 0) - torch.roll(h_with_offset, -1, 0)), dim=0)
+        ploss_pred = freq * (0.5 + 0.1 * self.post_processor(x_scalars)) * torch.abs(area)
+        return torch.log(ploss_pred), h_pred
+
+
 class PaderbornModel:
     """The Paderborn model.
 
@@ -486,9 +555,8 @@ class PaderbornModel:
     def __init__(self, model_path, material):
         self.model_path = model_path
         self.material = material
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            self.mdl = torch.jit.load(model_path)  # jit.load is deprecated, but non-jit models are not available
+        self.mdl = LossPredictor()
+        self.mdl.load_state_dict(torch.load(model_path, map_location="cpu", weights_only=True))
         self.mdl.eval()
         assert material in MAT_CONST_H_MAX and material in MAT_CONST_B_MAX, (
             f"Requested material '{material}' is not supported"
