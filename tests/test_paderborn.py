@@ -1,7 +1,10 @@
+import json
 import numpy as np
 import pandas as pd
 from pathlib import Path
 import pytest
+import torch
+import magnethub.paderborn_loss as pb
 from magnethub.loss import LossModel, MATERIALS
 
 
@@ -72,6 +75,28 @@ def test_material_availability():
         p, h = mdl(b_wave, freq, temp)
         assert np.isscalar(p), f"p has shape {p.shape}"
         assert h.shape == (1, 1024), f"h has shape {h.shape}"
+
+
+def test_matches_torchscript_reference():
+    """The reference was computed with the original TorchScript models (torch 2.12) before their conversion."""
+    test_files = Path(__file__).parent / "test_files"
+    test_ds = pd.read_csv(test_files / "unit_test_data_ploss_at_450kWpm3.csv", dtype={"material": str})
+    reference = json.loads((test_files / "paderborn_reference.json").read_text())
+    b_waves = test_ds.loc[:, [c for c in test_ds if c.startswith("B_t_")]].to_numpy()
+    for m_lbl in MATERIALS:
+        p, h = LossModel(material=m_lbl, team="paderborn")(b_waves, test_ds.freq.to_numpy(), test_ds.temp.to_numpy())
+        # float32 rounding in the loss formula differs by up to 7e-4 between torch builds
+        np.testing.assert_allclose(p, reference[m_lbl]["p"], rtol=2e-3, err_msg=m_lbl)
+        h_ref = np.array(reference[m_lbl]["h_first_wave"])
+        np.testing.assert_allclose(h[0, ::32], h_ref, atol=1e-4 * np.abs(h_ref).max(), rtol=0, err_msg=m_lbl)
+
+
+def test_model_files_are_plain_weights():
+    model_dir = Path(pb.__file__).parent / "models" / "paderborn"
+    files = sorted(model_dir.glob("*.pt"))
+    assert files, "no model files found"
+    for file in files:
+        pb.LossPredictor().load_state_dict(torch.load(file, weights_only=True))
 
 
 @pytest.mark.skip(reason="DEBUG test. The test files do not exist except for the author.")

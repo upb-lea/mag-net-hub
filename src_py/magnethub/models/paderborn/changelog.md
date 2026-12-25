@@ -1,5 +1,10 @@
 # Changelog of models
 
+## 2026-12-25
+All model files were converted from TorchScript to plain weights (state dicts), because torch 2.16 removed
+`torch.jit.load`. The weights themselves and the file names are unchanged.
+The topology is defined in `magnethub/paderborn_loss.py` (`LossPredictor`).
+
 ## 2024-03-17
 - cnn_3C92_experiment_ea1fe_model_72510647_seed_0_fold_0.pt
 - cnn_3C95_experiment_ad6ec_model_046383a5_seed_0_fold_0.pt

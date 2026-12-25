@@ -19,10 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   maxima, although the 2024-03-17 models were retrained on all data incl. the test split. Updated to the all-data
   maxima (median bias on the test points: 3C95 −4.1 % → −0.2 %, T37 +0.6 % → 0.0 %). Reported in #14.
 - `np.trapz` replaced by `np.trapezoid` (numpy 2).
+- Paderborn loss models work with torch 2.16, which removed `torch.jit.load`. Reported in #16.
 ### Changed
 - Sydney accuracy unit test now uses an 8 % mean relative error threshold per material (was 47 %).
 - Removed the unused duplicate module `magnethub/paderborn.py` (`magnethub.paderborn_loss` is the one in use).
 - README documents the waveform phase convention the loss models expect.
+- The Paderborn loss model files now hold plain weights (state dicts) instead of TorchScript programs, under the same
+  file names; the topology is defined in `magnethub.paderborn_loss.LossPredictor`. Predictions are unchanged. Code that
+  loads these files directly with `torch.jit.load` has to be adapted.
 
 ## [0.0.11] - 2024-08-27
 ### Fixed
