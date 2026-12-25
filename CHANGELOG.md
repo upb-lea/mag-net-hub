@@ -6,7 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.0.12] - 2026-12-25
 ### Added
+- Sequence-to-sequence models from the MagNet Challenge 2025 (`magnethub.sequence`), which predict a future H sequence
+  from a warmup window of past B/H samples, a future B sequence and the temperature. The first set are the
+  Siegen/Paderborn GRU models for 15 materials. They warn when an input is outside their training range.
 - Sequence-to-sequence models `kirchgaessner2026` (classical equivalent circuit, 32 parameters per material) and
   `kirchgaessner2026_mlp16` (MLP16-scheduled equivalent circuit) for all 15 MagNet Challenge 2025 materials, a NumPy
   port of https://github.com/wkirgsn/ferrite-bh-circuit; both circuits emit an `OutOfTrainingRangeWarning`
@@ -18,11 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Paderborn scale constants `MAT_CONST_H_MAX["3C95"]` and `MAT_CONST_B_MAX["T37"]` still held the training-split
   maxima, although the 2024-03-17 models were retrained on all data incl. the test split. Updated to the all-data
   maxima (median bias on the test points: 3C95 −4.1 % → −0.2 %, T37 +0.6 % → 0.0 %). Reported in #14.
+- Compatibility with numpy 2.5 (`np.row_stack` was removed) and pandas 3 (read-only arrays).
 - `np.trapz` replaced by `np.trapezoid` (numpy 2).
 - Paderborn loss models work with torch 2.16, which removed `torch.jit.load`. Reported in #16.
 ### Changed
+- Python 3.13 or newer is required (was 3.10). New dependencies: `jax` and `equinox`.
 - Sydney accuracy unit test now uses an 8 % mean relative error threshold per material (was 47 %).
-- Removed the unused duplicate module `magnethub/paderborn.py` (`magnethub.paderborn_loss` is the one in use).
+- The module `magnethub.paderborn` is now called `magnethub.paderborn_loss`. `magnethub.loss.LossModel` is unaffected.
 - README documents the waveform phase convention the loss models expect.
 - The Paderborn loss model files now hold plain weights (state dicts) instead of TorchScript programs, under the same
   file names; the topology is defined in `magnethub.paderborn_loss.LossPredictor`. Predictions are unchanged. Code that
@@ -69,7 +76,8 @@ Small bug fixes and allow pandas >= 2 instead of >= 2.0.3, in order to avoid req
 ### Added
  - Paderborn Model 
 
-[unreleased]: https://github.com/upb-lea/mag-net-hub/compare/0.0.11...HEAD
+[unreleased]: https://github.com/upb-lea/mag-net-hub/compare/0.0.12...HEAD
+[0.0.12]: https://github.com/upb-lea/mag-net-hub/compare/0.0.11...0.0.12
 [0.0.11]: https://github.com/upb-lea/mag-net-hub/compare/v0.0.10...0.0.11
 [0.0.10]: https://github.com/upb-lea/mag-net-hub/compare/0.0.9...v0.0.10
 [0.0.9]: https://github.com/upb-lea/mag-net-hub/compare/0.0.8...0.0.9
